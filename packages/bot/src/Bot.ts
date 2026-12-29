@@ -48,6 +48,11 @@ export interface BotOptions {
 	rejoin?: boolean | { afterBoot?: boolean; delays?: number[] };
 	/** Register a built-in `help` command. Default `true`. */
 	help?: boolean;
+	/**
+	 * Language of the built-in `help` replies. Default `'en'`.
+	 * `'pt'` answers in Portuguese ("Comandos: ...").
+	 */
+	language?: 'en' | 'pt';
 	/** How long a room's moderator list is trusted before re-reading it. Default 5 min. */
 	moderatorCacheMs?: number;
 	/** Passed to every `room.join()`. */
@@ -677,10 +682,11 @@ export class Bot extends EventEmitter<BotEvents> {
 	}
 
 	private async help(context: CommandContext): Promise<void> {
+		const pt = this.#options.language === 'pt';
 		const name = context.args[0]?.replace(this.prefix, '').toLowerCase();
 		if (name) {
 			const command = this.#commands.get(this.#aliases.get(name) ?? name);
-			if (!command) return context.reply(`No command "${name}".`);
+			if (!command) return context.reply(pt ? `Nenhum comando "${name}".` : `No command "${name}".`);
 			const usage = command.options.usage ? ` ${command.options.usage}` : '';
 			const description = command.options.description ? ` — ${command.options.description}` : '';
 			return context.reply(`${this.prefix}${command.name}${usage}${description}`);
@@ -693,7 +699,7 @@ export class Bot extends EventEmitter<BotEvents> {
 			if (typeof permission === 'string' && RANK[context.role] < RANK[permission]) continue;
 			visible.push(`${this.prefix}${command.name}`);
 		}
-		return context.reply(`Commands: ${visible.join(', ')}`);
+		return context.reply(`${pt ? 'Comandos' : 'Commands'}: ${visible.join(', ')}`);
 	}
 
 	private emitError(error: Error, source?: MessageSource): void {
