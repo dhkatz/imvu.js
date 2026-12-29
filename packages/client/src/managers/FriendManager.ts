@@ -55,6 +55,49 @@ export class FriendManager extends BaseManager {
 		return this.answer(user, 'reject');
 	}
 
+	/**
+	 * Accept every incoming friend request, checking on an interval.
+	 * Returns a function that stops the watcher.
+	 *
+	 * ```ts
+	 * const stop = client.account.friends.autoAccept();
+	 * // later: stop();
+	 * ```
+	 *
+	 * One check runs at a time; a request that fails to accept is retried on
+	 * the next check, and one failure never stops the others. `onAccept`
+	 * runs after each accepted request, with the new friend.
+	 */
+	public autoAccept(options: { intervalMs?: number; onAccept?: (user: User) => void } = {}): () => void {
+		const intervalMs = options.intervalMs ?? 30_000;
+		let stopped = false;
+		let checking = false;
+
+		const check = async (): Promise<void> => {
+			if (stopped || checking) return;
+			checking = true;
+			try {
+				for await (const user of this.requests()) {
+					if (stopped) break;
+					if (await this.accept(user)) options.onAccept?.(user);
+				}
+			} catch {
+				// A failed check is retried on the next interval.
+			} finally {
+				checking = false;
+			}
+		};
+
+		void check();
+		const timer = setInterval(() => void check(), intervalMs);
+		timer.unref?.();
+
+		return () => {
+			stopped = true;
+			clearInterval(timer);
+		};
+	}
+
 	private async answer(user: User | string | number, status: 'accept' | 'reject'): Promise<boolean> {
 		const id = await this.client.utils.id(user, true);
 
